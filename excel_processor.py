@@ -1,7 +1,7 @@
 import pandas as pd
 import os
 import pickle
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any
 from tqdm import tqdm
 import hashlib
 import time
@@ -21,40 +21,6 @@ class ExcelProcessor:
         self.cache_dir = cache_dir
         os.makedirs(cache_dir, exist_ok=True)
 
-    def generate_embeddings(self, chunks: List[Document], batch_size: int = 100) -> Dict[str, Any]:
-        """
-        Generate embeddings for chunks in batches.
-        
-        Args:
-            chunks: List of Document objects to embed
-            batch_size: Size of batches for processing
-            
-        Returns:
-            Dictionary with documents and their embeddings
-        """
-        result = {
-            "documents": [],
-            "embeddings": []
-        }
-        
-        from time import sleep
-
-        for i in range(0, len(chunks), batch_size):
-            batch = chunks[i:i + batch_size]
-            texts = [doc.page_content for doc in batch]
-            
-            try:
-                embeddings = self.embeddings.embed_documents(texts)
-                result["documents"].extend(batch)
-                result["embeddings"].extend(embeddings)
-            except Exception as e:
-                print(f"❌ Error in embedding batch {i//batch_size + 1}: {str(e)}")
-            
-            sleep(0.5)  # Optional: rate limit safety
-
-        return result
-
-
     def _safe_cell_value(self, value: Any) -> str:
         try:
             if isinstance(value, pd.Series):
@@ -71,76 +37,108 @@ class ExcelProcessor:
 
     def process_excel_data(self, df: pd.DataFrame, file_name: str, sheet_name: str = "Sheet1", 
                            data_type: str = "user_upload") -> List[Document]:
-        try:
-            chunks = []
-            headers = pd.Series(df.columns).drop_duplicates().tolist()
-            df = df.apply(lambda col: col.map(self._safe_cell_value) if col.dtype == 'object' else col)
+        chunks = []
+        headers = pd.Series(df.columns).drop_duplicates().tolist()
+        df = df.apply(lambda col: col.map(self._safe_cell_value) if col.dtype == 'object' else col)
 
-            for index, row in df.iterrows():
-                row_text = []
-                row_data = {}
-                is_summary_row = False
+        for index, row in df.iterrows():
+            row_text = []
+            row_data = {}
 
-                for col in headers:
-                    value = row[col]
-                    clean_value = self._safe_cell_value(value)
+            for col in headers:
+                value = row[col]
+                clean_value = self._safe_cell_value(value)
 
-                    col_lower = str(col).strip().lower()
-                    val_lower = str(clean_value).strip().lower()
+                if isinstance(clean_value, str) and str(col).strip().lower() == "total":
+                    row_text.append(f"The total for this row is: {clean_value}")
+                elif str(col).strip().lower() in ["category", "description", "type"] and "total" in str(clean_value).lower():
+                    row_text.append(f"This row represents a total summary: {clean_value}")
+                else:
+                    row_text.append(f"{col}: {clean_value}")
 
-                    if col_lower == "total":
-                        row_text.append(f"The total for this row is: {clean_value}")
-                    elif val_lower in ["total income", "total expenses"]:
-                        row_text.append(f"This row summarizes {val_lower} for the year across all months.")
-                        is_summary_row = True
-                    elif col_lower in ["category", "description", "type"] and "total" in val_lower:
-                        row_text.append(f"This row represents a total summary: {clean_value}")
-                        is_summary_row = True
-                    else:
-                        row_text.append(f"{col}: {clean_value}")
+                row_data[col] = clean_value
 
-                    row_data[col] = clean_value
+            row_doc = Document(
+                page_content="\n".join(row_text),
+                metadata={
+                    "source": file_name,
+                    "sheet_name": sheet_name,
+                    "row_index": index,
+                    "data_type": data_type,
+                    "row_data": row_data
+                }
+            )
+            chunks.append(row_doc)
 
-                row_doc = Document(
-                    page_content="\n".join(row_text),
-                    metadata={
-                        "source": file_name,
-                        "sheet_name": sheet_name,
-                        "row_index": index,
-                        "data_type": data_type,
-                        "row_data": row_data,
-                        "is_summary": is_summary_row
-                    }
-                )
-                chunks.append(row_doc)
-
-                for col in headers:
-                    value = row[col]
-                    if isinstance(value, str) and len(value) > 200:
-                        text_splitter = RecursiveCharacterTextSplitter(
-                            chunk_size=512,
-                            chunk_overlap=50,
-                            separators=["\n\n", "\n", ". ", ", ", " ", ""]
+            for col in headers:
+                value = row[col]
+                if isinstance(value, str) and len(value) > 200:
+                    text_splitter = RecursiveCharacterTextSplitter(
+                        chunk_size=512,
+                        chunk_overlap=50,
+                        separators=["\n\n", "\n", ". ", ", ", " ", ""]
+                    )
+                    text_chunks = text_splitter.split_text(value)
+                    for i, chunk in enumerate(text_chunks):
+                        text_doc = Document(
+                            page_content=f"From row {index}, column '{col}': {chunk}",
+                            metadata={
+                                "source": file_name,
+                                "sheet_name": sheet_name,
+                                "row_index": index,
+                                "column": col,
+                                "chunk_index": i,
+                                "data_type": data_type,
+                                "is_text_chunk": True
+                            }
                         )
-                        text_chunks = text_splitter.split_text(value)
-                        for i, chunk in enumerate(text_chunks):
-                            text_doc = Document(
-                                page_content=f"From row {index}, column '{col}': {chunk}",
-                                metadata={
-                                    "source": file_name,
-                                    "sheet_name": sheet_name,
-                                    "row_index": index,
-                                    "column": col,
-                                    "chunk_index": i,
-                                    "data_type": data_type,
-                                    "is_text_chunk": True
-                                }
-                            )
-                            chunks.append(text_doc)
+                        chunks.append(text_doc)
 
-            print(f"Processing {file_name}...")
-            return chunks
+        print(f"Processing {file_name}...")
+        return chunks
+
+    def generate_embeddings(self, chunks: List[Document], batch_size: int = 100) -> Dict[str, Any]:
+        result = {
+            "documents": [],
+            "embeddings": []
+        }
+
+        for doc in tqdm(chunks, desc="Generating embeddings"):
+            try:
+                text = doc.page_content
+                if not text.strip():
+                    continue
+                embedding = self.embeddings.embed_query(text)
+                result["documents"].append(doc)
+                result["embeddings"].append(embedding)
+                time.sleep(0.1)
+            except Exception as e:
+                print(f"Embedding error: {str(e)}")
+
+        return result
+
+    def store_embeddings_to_db(self, embeddings_data: Dict[str, Any]) -> int:
+        if not embeddings_data.get("documents") or not embeddings_data.get("embeddings"):
+            print("❌ No embeddings or documents to store.")
+            return 0
+
+        if len(embeddings_data["documents"]) != len(embeddings_data["embeddings"]):
+            print("⚠️ Mismatch in document and embedding count. Skipping storage.")
+            return 0
+
+        for doc in embeddings_data["documents"]:
+            if "file_name" not in doc.metadata and "source" in doc.metadata:
+                doc.metadata["file_name"] = doc.metadata["source"]
+
+        try:
+            vector_store = MongoDBVectorStore()
+            result = vector_store.store_embeddings(
+                documents=embeddings_data["documents"],
+                embeddings=embeddings_data["embeddings"]
+            )
+            vector_store.close()
+            print(f"✅ Stored {result} embeddings in MongoDB.")
+            return result
         except Exception as e:
-            if "'DataFrame' object has no attribute 'dtype'" in str(e):
-                print("Error: Use df.dtypes or df[column_name].dtype.")
-            raise
+            print(f"❌ Failed to store embeddings: {str(e)}")
+            return 0
