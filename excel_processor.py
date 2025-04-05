@@ -16,7 +16,7 @@ class ExcelProcessor:
         """Initialize the Excel processor with OpenAI API key and optional cache directory."""
         self.openai_api_key = openai_api_key
         self.embeddings = OpenAIEmbeddings(
-            model="text-embedding-3-small",
+            model="text-embedding-3-large",
             openai_api_key=openai_api_key
         )
         self.cache_dir = cache_dir
