@@ -554,18 +554,31 @@ with st.sidebar:
                 # Process each sheet separately
                 all_chunks = []
                 for sheet_name, sheet_df in all_dfs.items():
-                    # Clean the DataFrame
+                    # Additional cleaning before chunking
+                    sheet_df = sheet_df.dropna(how='all')  # Remove fully empty rows
+                    sheet_df = sheet_df.dropna(axis=1, how='all')  # Remove empty columns
+                    sheet_df.columns = [str(col).strip() for col in sheet_df.columns]  # Clean column names
+
+                    # Optional: Drop generic unnamed columns
+                    sheet_df = sheet_df.loc[:, ~sheet_df.columns.str.contains('^Unnamed')]
+
+                    # For specific sheets like "Income Statement", reset headers if needed
+                    if "Income Statement" in sheet_name and "Total" not in sheet_df.columns:
+                        sheet_df.columns = sheet_df.iloc[0]  # Set first row as header
+                        sheet_df = sheet_df[1:]  # Remove the header row
+
+                    # Final safe cleaning
                     sheet_df = safely_clean_dataframe(sheet_df)
-                    
+
                     # Create a composite name that includes the sheet name
                     sheet_file_name = f"{uploaded_file.name} - Sheet: {sheet_name}"
-                    
+
                     # Process this sheet
                     chunks = processor.process_excel_data(sheet_df, file_name=sheet_file_name)
                     all_chunks.extend(chunks)
-                    
+
                     st.info(f"Processed sheet '{sheet_name}' with {len(chunks)} chunks")
-                
+
                 # Store all chunks in session state
                 st.session_state.chunks = all_chunks
                 st.session_state.documents = all_chunks
