@@ -21,6 +21,40 @@ class ExcelProcessor:
         self.cache_dir = cache_dir
         os.makedirs(cache_dir, exist_ok=True)
 
+    def generate_embeddings(self, chunks: List[Document], batch_size: int = 100) -> Dict[str, Any]:
+        """
+        Generate embeddings for chunks in batches.
+        
+        Args:
+            chunks: List of Document objects to embed
+            batch_size: Size of batches for processing
+            
+        Returns:
+            Dictionary with documents and their embeddings
+        """
+        result = {
+            "documents": [],
+            "embeddings": []
+        }
+        
+        from time import sleep
+
+        for i in range(0, len(chunks), batch_size):
+            batch = chunks[i:i + batch_size]
+            texts = [doc.page_content for doc in batch]
+            
+            try:
+                embeddings = self.embeddings.embed_documents(texts)
+                result["documents"].extend(batch)
+                result["embeddings"].extend(embeddings)
+            except Exception as e:
+                print(f"❌ Error in embedding batch {i//batch_size + 1}: {str(e)}")
+            
+            sleep(0.5)  # Optional: rate limit safety
+
+        return result
+
+
     def _safe_cell_value(self, value: Any) -> str:
         try:
             if isinstance(value, pd.Series):
