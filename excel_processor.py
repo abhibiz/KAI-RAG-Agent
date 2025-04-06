@@ -49,6 +49,13 @@ class ExcelProcessor:
                 value = row[col]
                 clean_value = self._safe_cell_value(value)
 
+                if "tuition" in clean_value.lower():
+                    row_text.append("📘 This row is about Tuition Fees.")
+                if "total income" in clean_value.lower():
+                    row_text.append("💰 This row summarizes Total Income.")
+                if "total expenses" in clean_value.lower():
+                    row_text.append("💸 This row summarizes Total Expenses.")
+
                 if isinstance(clean_value, str) and str(col).strip().lower() == "total":
                     row_text.append(f"The total for this row is: {clean_value}")
                 elif str(col).strip().lower() in ["category", "description", "type"] and "total" in str(clean_value).lower():
