@@ -38,123 +38,34 @@ class ExcelProcessor:
     def process_excel_data(self, df: pd.DataFrame, file_name: str, sheet_name: str = "Sheet1", 
                            data_type: str = "user_upload") -> List[Document]:
         chunks = []
-        headers = pd.Series(df.columns).drop_duplicates().tolist()
-        df = df.apply(lambda col: col.map(self._safe_cell_value) if col.dtype == 'object' else col)
+        text_splitter = RecursiveCharacterTextSplitter(chunk_size=500, chunk_overlap=50)
 
-        for index, row in df.iterrows():
-            row_text = []
-            row_data = {}
-
-            for col in headers:
-                value = row[col]
-                clean_value = self._safe_cell_value(value)
-
-                # Highlight specific income/expense types
-                lower_value = str(clean_value).strip().lower()
-
-                if "tuition" in lower_value and "fee" in lower_value:
-                    tag = "[TAG: TUITION_FEES]"
-                elif "book" in lower_value and "sale" in lower_value:
-                    tag = "[TAG: BOOK_SALES]"
-                elif "transport" in lower_value:
-                    tag = "[TAG: TRANSPORT_FEES]"
-                elif "total income" in lower_value:
-                    tag = "[TAG: TOTAL_INCOME_ROW]"
-                elif "total expenses" in lower_value:
-                    tag = "[TAG: TOTAL_EXPENSES_ROW]"
-                elif "net income" in lower_value:
-                    tag = "[TAG: NET_INCOME_ROW]"
-                else:
-                    tag = ""
-
-                if tag:
-                    row_text.append(f"{tag} {col}: {clean_value}")
-                else:
-                    row_text.append(f"{col}: {clean_value}")
-
-                row_data[col] = clean_value
-
-            row_doc = Document(
-                page_content="\n".join(row_text),
-                metadata={
-                    "source": file_name,
-                    "sheet_name": sheet_name,
+        if sheet_name.lower().startswith("income statement"):
+            df = df.reset_index(drop=True)
+            total_col_index = df.columns.get_loc("Unnamed: 348") if "Unnamed: 348" in df.columns else df.columns[-1]
+            for idx, row in df.iterrows():
+                label = str(row.iloc[0])
+                if label and label.strip() and not label.lower().startswith("unnamed") and idx > 4:
+                    value = row.iloc[total_col_index]
+                    if pd.notna(value):
+                        text = f"In 2024, {label.strip()} across all locations was {self._safe_cell_value(value)}."
+                        metadata = {
+                            "file": file_name,
+                            "sheet": sheet_name,
+                            "row_index": idx,
+                            "row_label": label.strip(),
+                            "type": "income_statement"
+                        }
+                        chunks.append(Document(page_content=text, metadata=metadata))
+        else:
+            for index, row in df.iterrows():
+                row_text = " | ".join(f"{col}: {self._safe_cell_value(row[col])}" for col in df.columns)
+                metadata = {
+                    "file": file_name,
+                    "sheet": sheet_name,
                     "row_index": index,
-                    "data_type": data_type,
-                    "row_data": row_data
+                    "type": data_type
                 }
-            )
-            chunks.append(row_doc)
+                chunks.append(Document(page_content=row_text, metadata=metadata))
 
-            for col in headers:
-                value = row[col]
-                if isinstance(value, str) and len(value) > 200:
-                    text_splitter = RecursiveCharacterTextSplitter(
-                        chunk_size=512,
-                        chunk_overlap=50,
-                        separators=["\n\n", "\n", ". ", ", ", " ", ""]
-                    )
-                    text_chunks = text_splitter.split_text(value)
-                    for i, chunk in enumerate(text_chunks):
-                        text_doc = Document(
-                            page_content=f"From row {index}, column '{col}': {chunk}",
-                            metadata={
-                                "source": file_name,
-                                "sheet_name": sheet_name,
-                                "row_index": index,
-                                "column": col,
-                                "chunk_index": i,
-                                "data_type": data_type,
-                                "is_text_chunk": True
-                            }
-                        )
-                        chunks.append(text_doc)
-
-        print(f"Processing {file_name}...")
         return chunks
-
-    def generate_embeddings(self, chunks: List[Document], batch_size: int = 100) -> Dict[str, Any]:
-        result = {
-            "documents": [],
-            "embeddings": []
-        }
-
-        for doc in tqdm(chunks, desc="Generating embeddings"):
-            try:
-                text = doc.page_content
-                if not text.strip():
-                    continue
-                embedding = self.embeddings.embed_query(text)
-                result["documents"].append(doc)
-                result["embeddings"].append(embedding)
-                time.sleep(0.1)
-            except Exception as e:
-                print(f"Embedding error: {str(e)}")
-
-        return result
-
-    def store_embeddings_to_db(self, embeddings_data: Dict[str, Any]) -> int:
-        if not embeddings_data.get("documents") or not embeddings_data.get("embeddings"):
-            print("❌ No embeddings or documents to store.")
-            return 0
-
-        if len(embeddings_data["documents"]) != len(embeddings_data["embeddings"]):
-            print("⚠️ Mismatch in document and embedding count. Skipping storage.")
-            return 0
-
-        for doc in embeddings_data["documents"]:
-            if "file_name" not in doc.metadata and "source" in doc.metadata:
-                doc.metadata["file_name"] = doc.metadata["source"]
-
-        try:
-            vector_store = MongoDBVectorStore()
-            result = vector_store.store_embeddings(
-                documents=embeddings_data["documents"],
-                embeddings=embeddings_data["embeddings"]
-            )
-            vector_store.close()
-            print(f"✅ Stored {result} embeddings in MongoDB.")
-            return result
-        except Exception as e:
-            print(f"❌ Failed to store embeddings: {str(e)}")
-            return 0
