@@ -173,7 +173,7 @@ def search_similar_chunks(query: str, top_k: int = 5):
     try:
         # Initialize OpenAI embeddings
         embeddings = OpenAIEmbeddings(
-            model="text-embedding-3-large",
+            model="text-embedding-3-small",
             openai_api_key=openai.api_key
         )
         

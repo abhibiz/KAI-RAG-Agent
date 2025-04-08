@@ -16,8 +16,8 @@ load_dotenv()
 class MongoDBVectorStore:
     def __init__(self, 
                  connection_string: Optional[str] = None, 
-                 db_name: str = "excel_chatbot",
-                 collection_name: str = "document_embeddings"):
+                 db_name: str = "excel_chatbot_1",
+                 collection_name: str = "document_embeddings_1"):
         """
         Initialize MongoDB connection for vector storage.
         
