@@ -747,7 +747,7 @@ col1, col2, col3 = st.columns([1, 6, 1])
 with col1:
     st.image(logo, width=60)
 with col2:
-    st.markdown("### **GemAI** – Your AI Market Research Companion  \n*by Bizintellis*")
+    st.markdown("### **GemAI**\n*by Bizintellis*")
 with col3:
     st.image(bi_logo, width=60)
 # Update UI with file status
