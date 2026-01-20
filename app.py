@@ -602,8 +602,8 @@ with st.sidebar:
     if available_files:
         selected_file = st.selectbox("Select a file", available_files)
         
-        # Create two columns for the buttons
-        col1, col2 = st.columns(2)
+        # Create three columns for the buttons
+        col1, col2, col3 = st.columns(3)
         
         # Add Load button to first column
         with col1:
@@ -644,8 +644,48 @@ with st.sidebar:
                 except Exception as e:
                     st.error(f"Error loading file data: {str(e)}")
         
-        # Add Delete button to second column
+        # Add Rename button to second column
         with col2:
+            if selected_file:
+                # Use a form to handle rename input
+                with st.form(key=f"rename_form_{selected_file}"):
+                    new_name = st.text_input(
+                        "Rename to:",
+                        value=selected_file,
+                        key=f"rename_input_{selected_file}",
+                        help="Enter a new name for this data source"
+                    )
+                    rename_submitted = st.form_submit_button("Rename", type="secondary")
+                    
+                    if rename_submitted and new_name and new_name != selected_file:
+                        # Check if new name already exists
+                        if new_name in available_files:
+                            st.error(f"❌ A file with name '{new_name}' already exists. Please choose a different name.")
+                        else:
+                            try:
+                                with st.spinner(f"Renaming '{selected_file}' to '{new_name}'..."):
+                                    vector_store = MongoDBVectorStore()
+                                    updated_count = vector_store.rename_by_source(selected_file, new_name)
+                                    vector_store.close()
+                                    
+                                    if updated_count > 0:
+                                        st.success(f"✅ Renamed {updated_count} documents from '{selected_file}' to '{new_name}'")
+                                        
+                                        # Update session state if the renamed file was the current one
+                                        if st.session_state.file_name == selected_file:
+                                            st.session_state.file_name = new_name
+                                        
+                                        # Force refresh to update available files
+                                        st.rerun()
+                                    else:
+                                        st.warning(f"No documents found to rename for '{selected_file}'")
+                            except Exception as e:
+                                st.error(f"Error renaming file: {str(e)}")
+                    elif rename_submitted and new_name == selected_file:
+                        st.info("New name is the same as the current name.")
+        
+        # Add Delete button to third column
+        with col3:
             if selected_file and st.button("Delete File", type="primary"):
                 try:
                     # Show deletion in progress
@@ -669,7 +709,7 @@ with st.sidebar:
                             available_files = get_available_files()
                             
                             # Force refresh to update available files
-                            st.experimental_rerun()
+                            st.rerun()
                         else:
                             st.warning(f"No documents found for '{selected_file}'")
                 except Exception as e:

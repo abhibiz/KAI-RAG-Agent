@@ -324,6 +324,44 @@ class MongoDBVectorStore:
             print(f"Error deleting documents: {str(e)}")
             return 0
     
+    def rename_by_source(self, old_name: str, new_name: str) -> int:
+        """
+        Rename all documents associated with a specific source file name.
+        Updates both 'file_name' and 'source' fields to ensure consistency.
+        
+        Args:
+            old_name: The current name of the source file
+            new_name: The new name for the source file
+            
+        Returns:
+            Number of documents updated
+        """
+        try:
+            # Create a query that checks both possible fields
+            query = {
+                "$or": [
+                    {"file_name": old_name},
+                    {"source": old_name}
+                ]
+            }
+            
+            # Update both file_name and source fields
+            update = {
+                "$set": {
+                    "file_name": new_name,
+                    "source": new_name
+                }
+            }
+            
+            # Update all matching documents
+            result = self.collection.update_many(query, update)
+            
+            logger.info(f"Renamed {result.modified_count} documents from '{old_name}' to '{new_name}'")
+            return result.modified_count
+        except Exception as e:
+            logger.error(f"Error renaming documents: {str(e)}")
+            return 0
+    
     def close(self):
         """Close the MongoDB connection."""
         if hasattr(self, 'client'):
