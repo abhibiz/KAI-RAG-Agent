@@ -484,7 +484,7 @@ load_dotenv()
 
 # Set page config
 st.set_page_config(
-    page_title="GemAI - by Bizintellis",
+    page_title="Insy8.ai - by Bizintellis",
     page_icon="logo-small.png",
     layout="wide",
     initial_sidebar_state="collapsed" 
@@ -747,7 +747,7 @@ col1, col2, col3 = st.columns([1, 6, 1])
 with col1:
     st.image(logo, width=60)
 with col2:
-    st.markdown("### **GemAI**\n*by Bizintellis*")
+    st.markdown("### **Insy8.ai**\n*by Bizintellis*")
 with col3:
     st.image(bi_logo, width=60)
 # Update UI with file status
