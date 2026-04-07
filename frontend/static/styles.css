@@ -359,9 +359,39 @@ button:active {
 }
 
 .composer textarea {
+  display: block;
+  width: 100%;
   resize: none;
   min-height: 52px;
   max-height: 180px;
+  margin: 0;
+  padding: 12px 14px;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--text);
+  background: rgba(8, 18, 42, 0.92);
+  border: 1px solid rgba(54, 87, 150, 0.55);
+  border-radius: 12px;
+  outline: none;
+  caret-color: #9ec5ff;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.composer textarea::placeholder {
+  color: var(--muted);
+  opacity: 0.75;
+}
+
+.composer textarea:hover {
+  border-color: rgba(74, 118, 200, 0.65);
+  background: rgba(10, 24, 52, 0.95);
+}
+
+.composer textarea:focus {
+  border-color: rgba(47, 123, 255, 0.75);
+  background: rgba(12, 28, 58, 0.98);
+  box-shadow: 0 0 0 3px rgba(47, 123, 255, 0.2);
 }
 
 .composerRow {
