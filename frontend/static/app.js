@@ -7,13 +7,13 @@ const queryInput = document.getElementById("queryInput");
 const sendBtn = document.getElementById("sendBtn");
 const clearChatBtn = document.getElementById("clearChatBtn");
 const chatFeed = document.getElementById("chatFeed");
-const citationsList = document.getElementById("citationsList");
 const sidebarToggleBtn = document.getElementById("sidebarToggleBtn");
 const sidebarEdgeToggleBtn = document.getElementById("sidebarEdgeToggleBtn");
 const sidebarBackdrop = document.getElementById("sidebarBackdrop");
 const layout = document.querySelector(".layout");
 let activeAssistantMsg = null;
 let sessionId = localStorage.getItem("gemai_session_id") || "";
+const mobileQuery = window.matchMedia("(max-width: 980px)");
 
 const WELCOME_TEXT =
   "Welcome. Upload files from the left sidebar and start asking questions.";
@@ -68,7 +68,6 @@ async function sendQueryStream() {
   addMessage("user", query);
   activeAssistantMsg = addMessage("assistant", "");
   renderTypingIndicator(activeAssistantMsg);
-  citationsList.innerHTML = "";
   try {
     const res = await fetch("/api/chat", {
       method: "POST",
@@ -102,16 +101,6 @@ async function sendQueryStream() {
           }
           activeAssistantMsg.textContent += payload.text;
           chatFeed.scrollTop = chatFeed.scrollHeight;
-        } else if (payload.type === "citations") {
-          (payload.data || []).forEach((item) => {
-            const li = document.createElement("li");
-            li.className = "sourceItem";
-            li.innerHTML = `
-              <div class="sourceTitle">[${item.id}] ${item.file_name}</div>
-              <div class="sourceMeta">Sheet: ${item.sheet_name || "N/A"} | Row: ${item.row_index ?? "N/A"} | Score: ${Number(item.score || 0).toFixed(3)}</div>
-            `;
-            citationsList.appendChild(li);
-          });
         }
       }
     }
@@ -219,7 +208,6 @@ clearChatBtn.onclick = async () => {
     // Ignore network error; still clear local view to unblock user.
   }
   chatFeed.innerHTML = "";
-  citationsList.innerHTML = "";
   addMessage("assistant", "Chat cleared. Start a new question.");
   updateSessionInfo();
 };
@@ -235,6 +223,15 @@ sidebarBackdrop.onclick = () => {
   layout.classList.add("sidebarCollapsed");
   layout.classList.remove("sidebarOpen");
 };
+
+function syncMobileLayout() {
+  if (!mobileQuery.matches) return;
+  layout.classList.add("sidebarCollapsed");
+  layout.classList.remove("sidebarOpen");
+}
+
+syncMobileLayout();
+mobileQuery.addEventListener("change", syncMobileLayout);
 fileInput.addEventListener("change", () => {
   fileNamePreview.textContent = fileInput.files[0]?.name || "No file selected";
 });
