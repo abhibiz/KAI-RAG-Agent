@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GemAI - Modern RAG Workspace</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="layout">
+    <button id="sidebarEdgeToggleBtn" class="iconBtn edgeToggle" title="Toggle sidebar">☰</button>
+    <div id="sidebarBackdrop" class="sidebarBackdrop"></div>
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebarTopBar">
+        <button id="sidebarToggleBtn" class="iconBtn" title="Toggle sidebar">☰</button>
+      </div>
+      <div class="sidebarBrand">
+        <img src="/assets/logo-small.png" alt="GemAI logo" class="sidebarLogo" />
+        <div>
+          <h1>GemAI</h1>
+          <p>Market Research Companion</p>
+        </div>
+      </div>
+
+      <section class="sidebarCard">
+        <h2>Upload Dataset</h2>
+        <label for="fileInput" class="uploadLabel">Choose file</label>
+        <input type="file" id="fileInput" class="hiddenInput" />
+        <p id="fileNamePreview" class="muted smallText">No file selected</p>
+        <button id="uploadBtn">Upload & Index</button>
+        <p id="uploadStatus" class="muted"></p>
+      </section>
+
+      <section class="sidebarCard">
+        <div class="sidebarCardHeader">
+          <h2>Files</h2>
+        </div>
+        <ul id="filesList" class="filesList"></ul>
+      </section>
+
+      <div class="sidebarFooter">
+        <img src="/assets/biz-logo-square.png" alt="Bizintellis logo" class="footerLogo" />
+      </div>
+    </aside>
+
+    <main class="chatArea">
+      <header class="chatHeader">
+        <div>
+          <h2>KAI RAG Agent</h2>
+          <p>Ask questions across uploaded files (Enter to send, Shift+Enter for new line)</p>
+          <p id="sessionInfo" class="muted smallText"></p>
+        </div>
+        <button id="clearChatBtn" class="dangerBtn">Clear Chat</button>
+      </header>
+
+      <section id="chatFeed" class="chatFeed"></section>
+
+      <section class="composer">
+        <textarea id="queryInput" rows="3" placeholder="Ask a question about your uploaded files..."></textarea>
+        <div class="composerRow">
+          <button id="sendBtn">Send</button>
+        </div>
+      </section>
+
+      <section class="citationsPanel">
+        <h3>Sources</h3>
+        <p class="muted smallText">Evidence used for the current response.</p>
+        <ul id="citationsList"></ul>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
+

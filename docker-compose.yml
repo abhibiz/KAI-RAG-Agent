@@ -1,0 +1,67 @@
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: kai_rag_web
+    env_file:
+      - .env
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      DATA_DIR: /app/data
+      UPLOADS_DIR: /app/data/uploads
+      INDEXES_DIR: /app/data/indexes
+      SQLITE_PATH: /app/data/db/metadata.sqlite3
+      FLASK_DEBUG: "false"
+    ports:
+      - "5000:5000"
+    depends_on:
+      - redis
+    volumes:
+      - rag_data:/app/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/api/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: kai_rag_worker
+    command: ["python", "-m", "backend.workers.rq_worker"]
+    env_file:
+      - .env
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      DATA_DIR: /app/data
+      UPLOADS_DIR: /app/data/uploads
+      INDEXES_DIR: /app/data/indexes
+      SQLITE_PATH: /app/data/db/metadata.sqlite3
+    depends_on:
+      - redis
+      - web
+    volumes:
+      - rag_data:/app/data
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: kai_rag_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  rag_data:
+  redis_data:
+
