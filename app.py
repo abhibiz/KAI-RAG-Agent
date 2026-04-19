@@ -763,6 +763,15 @@ else:
     else:
         st.warning("⚠️ No data available. Please upload your first dataset to begin.")
 
+# Check and display Vector Search capability warning
+try:
+    vs = MongoDBVectorStore()
+    if hasattr(vs, 'vector_search_available') and not vs.vector_search_available:
+        st.warning("⚠️ **Vector Index Not Found:** The underlying vector_index on MongoDB Atlas is missing or not configured. The app will fall back to exact keyword searches instead of semantic search.")
+    vs.close()
+except Exception:
+    pass
+
 # Add a message to explain cross-file querying
 if "messages" not in st.session_state:
     st.session_state.messages = []

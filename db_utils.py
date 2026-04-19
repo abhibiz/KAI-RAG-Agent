@@ -61,16 +61,32 @@ class MongoDBVectorStore:
     def _ensure_vector_search_index(self):
         """Check if vector search is available without trying to create the index."""
         try:
-            # Just try a simple command to check if search is available
             index_name = "vector_index"
             
             # Check if the collection exists
             if self.collection_name in self.db.list_collection_names():
-                # Assume search is available if we can access MongoDB
-                logger.info(f"Using existing search index: {index_name}")
-                self.vector_search_available = True
+                # Perform a lightweight dummy query to truly verify if the vector index exists and is active
+                try:
+                    dummy_pipeline = [
+                        {
+                            "$vectorSearch": {
+                                "index": index_name,
+                                "path": "embedding",
+                                "queryVector": [0.0] * 1536, # Dummy 1536-dimensional vector
+                                "numCandidates": 1,
+                                "limit": 1
+                            }
+                        }
+                    ]
+                    # We expect either empty results or 1 item, but no exception if index exists
+                    list(self.collection.aggregate(dummy_pipeline))
+                    logger.info(f"Vector search index '{index_name}' verified and active.")
+                    self.vector_search_available = True
+                except Exception as vector_err:
+                    logger.warning(f"Vector index '{index_name}' missing or not ready. Vector search unavailable. Error: {str(vector_err)}")
+                    self.vector_search_available = False
             else:
-                logger.warning(f"Collection {self.collection_name} not found")
+                logger.warning(f"Collection {self.collection_name} not found. Vector search unavailable.")
                 self.vector_search_available = False
             
         except Exception as e:
