@@ -72,7 +72,7 @@ class MongoDBVectorStore:
                             "$vectorSearch": {
                                 "index": index_name,
                                 "path": "embedding",
-                                "queryVector": [0.0] * 1536, # Dummy 1536-dimensional vector
+                                "queryVector": [0.1] * 1536, # Dummy 1536-dimensional non-zero vector
                                 "numCandidates": 1,
                                 "limit": 1
                             }
